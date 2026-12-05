@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -151,9 +152,10 @@ fun MainScaffoldScreen(
     }
     val latestRelease = targetReleases.firstOrNull()
 
-    // 软件启动进入主界面时，立即在后台检索是否有新版本发布
+    // 软件启动进入主界面时，立即在后台检索是否有新版本发布（更新说明按界面语言取）
+    val notesChinese = LocalLocale.current.platformLocale.language == "zh"
     LaunchedEffect(Unit) {
-        updateViewModel.fetchReleases()
+        updateViewModel.fetchReleases(notesChinese)
     }
 
     // 检测到未被忽略的新版本时弹出启动更新提示框

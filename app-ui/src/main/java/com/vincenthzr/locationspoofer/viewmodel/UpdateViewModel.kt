@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vincenthzr.locationspoofer.data.model.GithubRelease
+import com.vincenthzr.locationspoofer.data.model.ReleaseNotes
 import com.vincenthzr.locationspoofer.ui.R
 import java.io.File
 import java.io.IOException
@@ -16,6 +17,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +35,8 @@ data class UpdateUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val releases: List<GithubRelease> = emptyList(),
+    /** [releases] 的更新说明是不是中文；界面语言变了要重新取 */
+    val notesChinese: Boolean? = null,
     val activeDownloadId: Long? = null,
     val activeDownloadUrl: String? = null,
     val downloadProgress: Int = 0,
@@ -48,7 +54,16 @@ class UpdateViewModel(private val context: Context) : ViewModel() {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    fun fetchReleases() {
+    /** 更新说明只下载一个几 KB 的文件，超时不用太长，取不到就用 Release 正文 */
+    private val notesClient = okHttpClient.newBuilder()
+        .callTimeout(10, TimeUnit.SECONDS)
+        .build()
+
+    /**
+     * 取发布列表。Release 正文是英文；[chinese] 为 true 时每个版本的更新说明换成仓库里的
+     * `<标签>.md`（中文），下载不到的仍用正文。
+     */
+    fun fetchReleases(chinese: Boolean) {
         _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -112,8 +127,11 @@ class UpdateViewModel(private val context: Context) : ViewModel() {
                     )
                 }
 
+                val localized = if (chinese) withChineseNotes(releaseList) else releaseList
+                val cleaned = localized.map { it.copy(body = ReleaseNotes.stripLanguageLinks(it.body)) }
+
                 withContext(Dispatchers.Main) {
-                    _uiState.update { it.copy(isLoading = false, releases = releaseList) }
+                    _uiState.update { it.copy(isLoading = false, releases = cleaned, notesChinese = chinese) }
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
@@ -121,6 +139,22 @@ class UpdateViewModel(private val context: Context) : ViewModel() {
                 }
             }
         }
+    }
+
+    private suspend fun withChineseNotes(releases: List<GithubRelease>): List<GithubRelease> = coroutineScope {
+        releases.map { release ->
+            async {
+                val chinese = try {
+                    val request = Request.Builder().url(ReleaseNotes.chineseUrl(release.versionName)).build()
+                    notesClient.newCall(request).execute().use { response ->
+                        if (response.isSuccessful) response.body?.string() else null
+                    }
+                } catch (e: IOException) {
+                    null
+                }
+                if (chinese.isNullOrBlank()) release else release.copy(body = chinese)
+            }
+        }.awaitAll()
     }
 
     private var downloadJob: Job? = null

@@ -5,41 +5,24 @@ import org.junit.Test
 
 class ReleaseNotesTest {
 
-    private val body = """
-        # LocationSpoofer v4.0.1
-
-        - Google Maps works out of the box
-
-        <!-- zh-CN -->
-        <details>
-        <summary>简体中文</summary>
-
-        # LocationSpoofer v4.0.1
-
-        - 谷歌地图开箱即用
-
-        </details>
-    """.trimIndent()
-
     @Test
-    fun `中文界面取中文那份`() {
-        assertEquals("# LocationSpoofer v4.0.1\n\n- 谷歌地图开箱即用", ReleaseNotes.pick(body, chinese = true))
+    fun `去掉切换语言的行`() {
+        val body = "# LocationSpoofer v4.0.1\r\n\r\n> Google Maps works out of the box\r\n\r\n" +
+            "[简体中文 →](https://github.com/liliwiki/LocationSpoofer/blob/main/docs/release-notes/v4.0.1.md)\r\n\r\n---\r\n"
+        assertEquals("# LocationSpoofer v4.0.1\n\n> Google Maps works out of the box\n\n\n---", ReleaseNotes.stripLanguageLinks(body))
+        assertEquals("- 谷歌地图", ReleaseNotes.stripLanguageLinks("[English →](v4.0.1-en.md)\n- 谷歌地图"))
     }
 
     @Test
-    fun `其他界面取英文那份`() {
-        assertEquals("# LocationSpoofer v4.0.1\n\n- Google Maps works out of the box", ReleaseNotes.pick(body, chinese = false))
+    fun `正文里的普通链接不动`() {
+        assertEquals("- 见 [English →](x) 说明", ReleaseNotes.stripLanguageLinks("- 见 [English →](x) 说明"))
     }
 
     @Test
-    fun `没有分隔标记的旧正文原样返回`() {
-        assertEquals("- 旧说明", ReleaseNotes.pick("- 旧说明", chinese = false))
-        assertEquals("- 旧说明", ReleaseNotes.pick("- 旧说明", chinese = true))
-    }
-
-    @Test
-    fun `缺一种语言时用另一种`() {
-        assertEquals("- English only", ReleaseNotes.pick("- English only\n\n<!-- zh-CN -->\n", chinese = true))
-        assertEquals("- 只有中文", ReleaseNotes.pick("<!-- zh-CN -->\n- 只有中文", chinese = false))
+    fun `中文说明的网址`() {
+        assertEquals(
+            "https://raw.githubusercontent.com/liliwiki/LocationSpoofer/main/docs/release-notes/v4.0.2.md",
+            ReleaseNotes.chineseUrl("v4.0.2")
+        )
     }
 }

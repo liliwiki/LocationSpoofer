@@ -57,24 +57,23 @@ fun UpdateScreen(
     val listState = rememberLazyListState()
     val backdrop = rememberLayerBackdrop()
 
-    // 进入页面时自动检查一次最新版本
-    LaunchedEffect(Unit) {
-        if (uiState.releases.isEmpty()) {
-            updateViewModel.fetchReleases()
-        }
-    }
-
     // 更新说明跟随界面语言
     val chinese = LocalLocale.current.platformLocale.language == "zh"
 
+    // 进入页面时自动检查一次最新版本；界面语言变了也重新取，换成对应语言的更新说明
+    LaunchedEffect(chinese) {
+        if (uiState.releases.isEmpty() || uiState.notesChinese != chinese) {
+            updateViewModel.fetchReleases(chinese)
+        }
+    }
+
     // 根据是否接收 Beta 通道过滤候选版本
-    val filteredReleases = remember(uiState.releases, appState.checkBetaUpdates, chinese) {
-        val candidates = if (appState.checkBetaUpdates) {
+    val filteredReleases = remember(uiState.releases, appState.checkBetaUpdates) {
+        if (appState.checkBetaUpdates) {
             uiState.releases
         } else {
             uiState.releases.filter { !it.isPrerelease }
         }
-        candidates.map { it.localized(chinese) }
     }
 
     // 查找比当前版本更新的未升级版本
@@ -143,7 +142,7 @@ fun UpdateScreen(
                     currentVersion = currentVersion,
                     latestRelease = latestRelease,
                     isDark = isDark,
-                    onCheckAgain = { updateViewModel.fetchReleases() },
+                    onCheckAgain = { updateViewModel.fetchReleases(chinese) },
                     onDownload = { url, version -> updateViewModel.startDownload(url, version) },
                     onInstall = { updateViewModel.installApk() },
                     onCancelDownload = { updateViewModel.cancelDownload() },

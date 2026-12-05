@@ -7,47 +7,23 @@ data class GithubRelease(
     val downloadUrl32Bit: String?,
     val publishedAt: String,
     val isPrerelease: Boolean
-) {
-    /** 只留界面语言那一份更新说明，见 [ReleaseNotes.pick]。 */
-    fun localized(chinese: Boolean): GithubRelease = copy(body = ReleaseNotes.pick(body, chinese))
-}
+)
 
 /**
- * Release 正文是双语的：先是英文，然后是 [ZH_MARKER]，后面是折叠起来的中文：
- *
- * ```
- * <英文说明>
- *
- * <!-- zh-CN -->
- * <details>
- * <summary>简体中文</summary>
- *
- * <中文说明>
- *
- * </details>
- * ```
+ * 更新说明。Release 正文是英文（`docs/release-notes/<标签>-en.md`，由 `tools/release_notes.py` 生成），
+ * 中文那份在仓库的 `docs/release-notes/<标签>.md`，中文界面时从 [chineseUrl] 下载。
  */
 object ReleaseNotes {
-    const val ZH_MARKER = "<!-- zh-CN -->"
+    private const val NOTES = "https://raw.githubusercontent.com/liliwiki/LocationSpoofer/main/docs/release-notes"
+    private val LANGUAGE_LINK = Regex("""^\[(English|简体中文|中文|中文版) →]\(.*\)$""")
 
-    /** 中文界面取中文那份，其他取英文那份；没有分隔标记的旧正文原样返回。 */
-    fun pick(body: String, chinese: Boolean): String {
-        val at = body.indexOf(ZH_MARKER)
-        if (at < 0) return body
-        val en = body.substring(0, at).trim()
-        val zh = body.substring(at + ZH_MARKER.length)
-            .lines()
-            .filterNot {
-                val line = it.trim()
-                line == "<details>" || line == "</details>" ||
-                    (line.startsWith("<summary>") && line.endsWith("</summary>"))
-            }
+    /** 仓库里 [tag] 的中文更新说明。 */
+    fun chineseUrl(tag: String) = "$NOTES/$tag.md"
+
+    /** 去掉 "[English →](…)" / "[简体中文 →](…)" 这类切换语言的行，App 里只显示一种语言。 */
+    fun stripLanguageLinks(notes: String): String =
+        notes.lines()
+            .filterNot { LANGUAGE_LINK.matches(it.trim()) }
             .joinToString("\n")
             .trim()
-        return when {
-            chinese && zh.isNotEmpty() -> zh
-            en.isNotEmpty() -> en
-            else -> zh
-        }
-    }
 }
