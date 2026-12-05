@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -87,14 +88,18 @@ fun StartupUpdateDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
 
-                // 更新日志简报
-                if (latestRelease.body.isNotBlank()) {
+                // 更新日志简报（跟随界面语言）
+                val chinese = LocalLocale.current.platformLocale.language == "zh"
+                val notes = remember(latestRelease.body, chinese) {
+                    latestRelease.localized(chinese).body
+                }
+                if (notes.isNotBlank()) {
                     Box(modifier = Modifier.heightIn(max = 260.dp)) {
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             item {
-                                RenderMarkdownContent(markdown = latestRelease.body)
+                                RenderMarkdownContent(markdown = notes)
                             }
                         }
                     }

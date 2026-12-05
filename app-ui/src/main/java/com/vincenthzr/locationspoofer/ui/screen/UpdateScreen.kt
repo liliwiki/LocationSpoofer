@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,13 +64,17 @@ fun UpdateScreen(
         }
     }
 
+    // 更新说明跟随界面语言
+    val chinese = LocalLocale.current.platformLocale.language == "zh"
+
     // 根据是否接收 Beta 通道过滤候选版本
-    val filteredReleases = remember(uiState.releases, appState.checkBetaUpdates) {
-        if (appState.checkBetaUpdates) {
+    val filteredReleases = remember(uiState.releases, appState.checkBetaUpdates, chinese) {
+        val candidates = if (appState.checkBetaUpdates) {
             uiState.releases
         } else {
             uiState.releases.filter { !it.isPrerelease }
         }
+        candidates.map { it.localized(chinese) }
     }
 
     // 查找比当前版本更新的未升级版本
